@@ -237,7 +237,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
   <div class="fb">
     <div class="f s6"><b>Logo do hospital</b><span class="hint">Coloque o arquivo <code>logo.png</code> no mesmo repositório do app, ou escolha uma imagem aqui (fica salva neste aparelho).</span>
       <div class="acts"><button type="button" id="logoPick">Escolher logo</button><button type="button" id="logoClr">Voltar ao padrão</button></div></div>
-    <div class="f s6"><b>Banco de dados compartilhado (Supabase)</b><span class="hint">Preenchido, o mapa aparece igual em todos os computadores e celulares. Vazio, os dados ficam só neste aparelho.</span></div>
+    <div class="f s6"><b>Banco de dados compartilhado (Supabase)</b><span class="hint">Já vem conectado ao banco do centro cirúrgico. O mapa aparece igual em todos os computadores e celulares.</span></div>
     <div class="f s6"><label for="sbUrl">URL do projeto</label><input id="sbUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
     <div class="f s6"><label for="sbKey">Chave anon (public)</label><input id="sbKey" autocomplete="off"></div>
     <div class="f s6"><details><summary style="cursor:pointer;font-weight:600">SQL para criar a tabela no Supabase</summary><pre id="sql"></pre><div class="acts"><button type="button" id="cpSql">Copiar SQL</button></div></details></div>
@@ -287,11 +287,12 @@ const ESPS=Object.keys(PROC);
 const PROC2ESP={};ESPS.forEach(e=>PROC[e].forEach(p=>{if(!PROC2ESP[p])PROC2ESP[p]=e}));
 
 let DATA=[],view='dia',cur=ymd(new Date()),editId=null,fStatus='';
-let cfg=LS.get('mc.cfg',{url:'',key:''});
+const SB_PADRAO={url:'https://spjnjyvtlnlgbycbjqwk.supabase.co',key:'sb_publishable_98Vo6KoGxNOTowS7kysd9Q_7mjODj4I'};
+let cfg=LS.get('mc.cfg',null);if(!cfg||!cfg.url||!cfg.key)cfg={...SB_PADRAO};
 const remote=()=>cfg.url&&cfg.key;
 
 /* ---------- armazenamento ---------- */
-const sbH=()=>({apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'});
+const sbH=()=>{const h={apikey:cfg.key,'Content-Type':'application/json'};if(cfg.key.startsWith('eyJ'))h.Authorization='Bearer '+cfg.key;return h};
 const base=()=>cfg.url.replace(/\/+$/,'')+'/rest/v1/cirurgias';
 async function load(){
   if(remote()){
@@ -475,7 +476,7 @@ create policy "acesso app mapa cirurgico" on public.cirurgias
 $('#sql').textContent=SQL;
 $('#cfgBtn').onclick=()=>{$('#sbUrl').value=cfg.url;$('#sbKey').value=cfg.key;$('#cfg').showModal()};
 $('#cpSql').onclick=async()=>{try{await navigator.clipboard.writeText(SQL);toast('SQL copiado')}catch(e){toast('Selecione o texto e copie')}};
-$('#sbSave').onclick=async()=>{cfg={url:$('#sbUrl').value.trim(),key:$('#sbKey').value.trim()};LS.set('mc.cfg',cfg);$('#cfg').close();await load();render();toast(remote()?'Conexão salva':'Usando dados deste aparelho')};
+$('#sbSave').onclick=async()=>{cfg={url:$('#sbUrl').value.trim(),key:$('#sbKey').value.trim()};if(!cfg.url||!cfg.key)cfg={...SB_PADRAO};LS.set('mc.cfg',cfg);$('#cfg').close();await load();render();toast(remote()?'Conexão salva':'Usando dados deste aparelho')};
 const dl=(name,txt,type)=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Download indisponível nesta visualização')}};
 $('#expJson').onclick=()=>dl('mapa-cirurgico-backup-'+ymd(new Date())+'.json',JSON.stringify(DATA,null,1),'application/json');
 $('#expCsv').onclick=()=>{const cols=[['dt','Data'],['hr','Hora'],['sala','Sala'],['nome','Paciente'],['dn','Nascimento'],['proc','Procedimento'],['esp','Especialidade'],['cir','Cirurgião'],['anes','Anestesia'],['plano','Convênio'],['status','Status'],['mot','Motivo'],['obs','Observações']];
