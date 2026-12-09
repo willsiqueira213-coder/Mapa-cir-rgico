@@ -20,6 +20,7 @@
 --ca:light-dark(#c2362b,#f08077);--cab:light-dark(#fbe7e5,#3d1d1b);--ok:light-dark(#1d7a46,#6fd39a);--okb:light-dark(#e3f4ea,#173326)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -230,7 +231,8 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
       <div class="f s2"><label for="lat">Lateralidade</label><select id="lat"><option value="">Não se aplica</option><option>Direita</option><option>Esquerda</option><option>Bilateral</option></select></div>
       <div class="f s6"><label>Convênio *</label><div class="seg" id="plSeg"></div></div>
       <div class="f s6"><label>Status *</label><div class="seg" id="stSeg"></div></div>
-      <div class="f s6" id="dsfBox" hidden><label>Desfecho do paciente após o procedimento</label><div class="seg" id="dsfSeg"></div></div>
+      <div class="f s6" id="dsfBox" hidden><label>Desfecho do paciente</label><div class="seg" id="dsfSeg"></div>
+        <div id="dsfDtBox" hidden style="margin-top:6px"><label for="dsfDt">Marcado para o dia</label><input id="dsfDt" type="date"></div></div>
       <div class="f s6" id="motBox" hidden><label for="mot" id="motL">Motivo</label><input id="mot" autocomplete="off"></div>
       <div class="f s6"><label for="obs">Observações (alergias, materiais, OPME, reserva de sangue, UTI…)</label><textarea id="obs"></textarea></div>
       <div class="warn" id="warn" hidden></div>
@@ -239,10 +241,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
   </form>
 </dialog>
 
-<dialog id="cfm" style="width:min(440px,94vw)">
+<dialog id="cfm" style="width:min(560px,94vw)">
   <div class="dh"><h2 id="cfmT">Confirmar</h2></div>
   <p id="cfmM" style="padding:4px 20px;margin:12px 0"></p>
-  <div class="f" id="cfmX" hidden style="padding:0 20px 12px"><label for="cfmIn">Motivo da exclusão (opcional)</label><input id="cfmIn" autocomplete="off"></div>
+  <div id="cfmX" hidden style="padding:0 20px 12px;display:grid;gap:12px">
+    <div class="f"><label>Desfecho do paciente</label><div class="seg" id="xdsfSeg"></div>
+      <div id="xdsfDtBox" hidden style="margin-top:6px"><label for="xdsfDt">Marcado para o dia</label><input id="xdsfDt" type="date"></div></div>
+    <div class="f"><label for="cfmIn">Motivo da exclusão (opcional)</label><input id="cfmIn" autocomplete="off"></div></div>
   <div class="df"><button class="btn" id="cfmNo">Voltar</button><button class="btn pri" id="cfmYes" style="background:var(--ca);border-color:var(--ca)">Confirmar</button></div>
 </dialog>
 
@@ -276,7 +281,7 @@ const idade=dn=>{if(!dn)return'';const b=pd(dn),t=new Date();let a=t.getFullYear
 
 const STATUS=[['agendado','Agendado','var(--ag)','var(--agb)'],['remarcado','Remarcado','var(--re)','var(--reb)'],['cancelado','Cancelado','var(--ca)','var(--cab)'],['realizado','Realizado','var(--ok)','var(--okb)']];
 const STN=Object.fromEntries(STATUS.map(s=>[s[0],s[1]]));
-const DESF=[['alta','Alta'],['internado','Internado'],['uti','Internado na UTI'],['transferido','Transferido']];
+const DESF=[['alta','Alta'],['internado','Internado'],['uti','Internado na UTI'],['transferido','Transferido'],['nao','Não realizou'],['marcado','Marcado para dia']];
 const DSN=Object.fromEntries(DESF);
 const PLANOS=['SUS','PARTICULAR','UNIMED','DONA HELENA','HAPVIDA'];
 const SALAS=['Sala 1','Sala 2','Sala 3','Sala 4','Sala 5','Sala de Pequenos Procedimentos','Centro Obstétrico','Hemodinâmica'];
@@ -327,7 +332,7 @@ async function put(rec){
   }else LS.set('mc.data',DATA);
   return true;
 }
-async function del(id,mot){const x=DATA.find(r=>r.id==id);if(!x)return false;return put({...x,excluido:true,excluidoEm:new Date().toISOString(),motExcl:mot||''})}
+async function del(id,mot,dsf,dsfDt){const x=DATA.find(r=>r.id==id);if(!x)return false;return put({...x,excluido:true,excluidoEm:new Date().toISOString(),motExcl:mot||'',dsf:dsf||x.dsf||'',dsfDt:dsf=='marcado'?dsfDt:(dsf?'':x.dsfDt||'')})}
 async function restaurar(id){const x=DATA.find(r=>r.id==id);if(!x)return;const{excluido,excluidoEm,motExcl,...r}=x;return put(r)}
 const vivos=()=>DATA.filter(x=>!x.excluido);
 function setSync(s){const now=new Date();const h=pad(now.getHours())+':'+pad(now.getMinutes());
@@ -350,7 +355,7 @@ const sortF=(a,b)=>(a.dt+a.hr).localeCompare(b.dt+b.hr)||(a.sala||'').localeComp
 
 /* ---------- renderização ---------- */
 const tabela=list=>`<table class="stack"><thead><tr><th>Data</th><th>Hora</th><th>Paciente</th><th>Idade</th><th>Procedimento</th><th>Convênio</th><th>Status</th><th>Desfecho</th></tr></thead><tbody>${list.map(x=>`<tr class="click" data-e="${esc(x.id)}"><td class="n">${esc(br(x.dt))}</td><td class="n">${esc(x.hr)}</td><td><b>${esc(x.nome)}</b></td><td class="n">${esc(idade(x.dn))}</td><td>${esc(x.proc)}</td><td>${esc(x.plano)}</td><td><span class="chip s-${esc(x.status)}">${esc(STN[x.status]||x.status)}</span></td><td>${esc(desfTxt(x))}</td></tr>`).join('')}</tbody></table>`;
-const desfTxt=x=>x.status=='realizado'?(x.dsf?DSN[x.dsf]:'Realizou – desfecho não informado'):x.status=='cancelado'?'Não realizou':'';
+const desfTxt=x=>x.dsf?(x.dsf=='marcado'?'Marcado para dia '+(x.dsfDt?br(x.dsfDt):'—'):DSN[x.dsf]):x.status=='realizado'?'Realizou – desfecho não informado':x.status=='cancelado'?'Não realizou':'';
 const barras=(pairs)=>{const mx=Math.max(1,...pairs.map(p=>p[1]));return pairs.filter(p=>p[1]).map(p=>`<div class="br"><span>${esc(p[0])}</span><span class="tr"><i style="width:${Math.round(p[1]/mx*100)}%"></i></span><b>${p[1]}</b></div>`).join('')||'<span style="color:var(--mut);font-size:14px">Sem registros</span>'};
 function render(){
   const d=pd(cur);$('#dateIn').value=cur;
@@ -377,7 +382,7 @@ function render(){
       <div class="mc"><h3>Realizadas por especialidade</h3>${barras(ESPS.map(e=>[e,R.filter(x=>x.esp==e).length]).sort((a,b)=>b[1]-a[1]))}</div>
     </div>`+(list.length?tabela(list):'<div class="empty"><b>Nenhuma cirurgia neste mês</b>Use as setas para trocar de mês.</div>');return}
   if(view=='arquivo'){v.className='';
-    v.innerHTML=list.length?`<table class="stack"><thead><tr><th>Excluída em</th><th>Paciente</th><th>Nascimento</th><th>Procedimento</th><th>Data da cirurgia</th><th>Status</th><th>Motivo da exclusão</th><th></th></tr></thead><tbody>${list.sort((a,b)=>(b.excluidoEm||'').localeCompare(a.excluidoEm||'')).map(x=>`<tr><td class="n">${esc(x.excluidoEm?new Date(x.excluidoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'')}</td><td><b>${esc(x.nome)}</b></td><td class="n">${esc(br(x.dn))}</td><td>${esc(x.proc)}</td><td class="n">${esc(br(x.dt))} ${esc(x.hr)}</td><td><span class="chip s-${esc(x.status)}">${esc(STN[x.status]||x.status)}</span>${x.dsf?' '+esc(DSN[x.dsf]):''}</td><td>${esc(x.motExcl)}</td><td><div class="acts" style="margin:0"><button data-e="${esc(x.id)}">Ver</button><button data-r="${esc(x.id)}">Restaurar</button></div></td></tr>`).join('')}</tbody></table>`
+    v.innerHTML=list.length?`<table class="stack"><thead><tr><th>Excluída em</th><th>Paciente</th><th>Nascimento</th><th>Procedimento</th><th>Data da cirurgia</th><th>Status</th><th>Motivo da exclusão</th><th></th></tr></thead><tbody>${list.sort((a,b)=>(b.excluidoEm||'').localeCompare(a.excluidoEm||'')).map(x=>`<tr><td class="n">${esc(x.excluidoEm?new Date(x.excluidoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'')}</td><td><b>${esc(x.nome)}</b></td><td class="n">${esc(br(x.dn))}</td><td>${esc(x.proc)}</td><td class="n">${esc(br(x.dt))} ${esc(x.hr)}</td><td><span class="chip s-${esc(x.status)}">${esc(STN[x.status]||x.status)}</span>${desfTxt(x)?'<br>'+esc(desfTxt(x)):''}</td><td>${esc(x.motExcl)}</td><td><div class="acts" style="margin:0"><button data-e="${esc(x.id)}">Ver</button><button data-r="${esc(x.id)}">Restaurar</button></div></td></tr>`).join('')}</tbody></table>`
       :`<div class="empty"><b>${scope.length?'Nada com esses filtros':'Nenhuma cirurgia excluída'}</b>Quando você excluir uma cirurgia, os dados do paciente ficam guardados aqui.</div>`;return}
   if(!list.length){v.className='day';v.innerHTML=`<div class="empty"><b>${scope.length?'Nada com esses filtros':'Nenhuma cirurgia '+(view=='dia'?'neste dia':view=='semana'?'nesta semana':'cadastrada')}</b>Toque em “Nova cirurgia” para agendar.</div>`;return}
   if(view=='dia'){v.className='day';v.innerHTML=list.map(card).join('')}
@@ -409,6 +414,8 @@ function fillSelects(){
   $('#procList').innerHTML=ESPS.flatMap(e=>PROC[e].map(p=>`<option value="${esc(p)}">${esc(e)}</option>`)).join('');
   $('#plSeg').innerHTML=PLANOS.map(p=>`<label style="--c:var(--pri);--cb:var(--soft)"><input type="radio" name="plano" value="${p}"><span>${p}</span></label>`).join('');
   $('#dsfSeg').innerHTML=DESF.map(s=>`<label style="--c:var(--pri);--cb:var(--soft)"><input type="radio" name="dsf" value="${s[0]}"><span>${s[1]}</span></label>`).join('');
+  $('#xdsfSeg').innerHTML=DESF.map(s=>`<label style="--c:var(--pri);--cb:var(--soft)"><input type="radio" name="xdsf" value="${s[0]}"><span>${s[1]}</span></label>`).join('');
+  $('#xdsfSeg').addEventListener('change',()=>{$('#xdsfDtBox').hidden=radio('xdsf')!='marcado'});
   $('#stSeg').innerHTML=STATUS.map(s=>`<label style="--c:${s[2]};--cb:${s[3]}"><input type="radio" name="status" value="${s[0]}"><span>${s[1]}</span></label>`).join('');
 }
 const radio=n=>($(`input[name=${n}]:checked`)||{}).value||'';
@@ -419,7 +426,7 @@ function openForm(id){
   $('#nome').value=x?.nome||'';$('#dn').value=x?.dn||'';$('#dt').value=x?.dt||cur;$('#hr').value=x?.hr||'07:00';
   $('#proc').value=x?.proc||'';$('#esp').value=x?.esp||'';$('#cir').value=x?.cir||'';$('#sala').value=x?.sala||SALAS[0];
   $('#dur').value=x?.dur||60;$('#anes').value=x?.anes||'';$('#lat').value=x?.lat||'';$('#obs').value=x?.obs||'';$('#mot').value=x?.mot||'';
-  setRadio('plano',x?.plano||'');setRadio('dsf',x?.dsf||'');setRadio('status',x?.status||'agendado');
+  setRadio('plano',x?.plano||'');setRadio('dsf',x?.dsf||'');$('#dsfDt').value=x?.dsfDt||'';setRadio('status',x?.status||'agendado');
   const cirs=[...new Set(DATA.map(r=>r.cir).filter(Boolean))].sort();$('#cirList').innerHTML=cirs.map(c=>`<option value="${esc(c)}">`).join('');
   upd();$('#dlg').showModal();setTimeout(()=>$('#nome').focus(),50);
 }
@@ -428,7 +435,7 @@ function upd(){
   const st=radio('status'),x=editId?DATA.find(r=>r.id==editId):null;
   // se mudou data/hora de cirurgia existente, sugere "remarcado"
   if(x&&x.status!='cancelado'&&($('#dt').value!=x.dt||$('#hr').value!=x.hr)&&st=='agendado'){setRadio('status','remarcado')}
-  const s2=radio('status');$('#dsfBox').hidden=s2!='realizado';$('#motBox').hidden=!(s2=='cancelado'||s2=='remarcado');
+  const s2=radio('status');$('#dsfBox').hidden=s2=='agendado';$('#dsfDtBox').hidden=radio('dsf')!='marcado';$('#motBox').hidden=!(s2=='cancelado'||s2=='remarcado');
   $('#motL').textContent=s2=='cancelado'?'Motivo do cancelamento':'Motivo da remarcação';
   // conflito de sala
   const dt=$('#dt').value,hr=$('#hr').value,sala=$('#sala').value,dur=Number($('#dur').value);
@@ -443,10 +450,11 @@ $('#frm').addEventListener('submit',async ev=>{
   const need=[['nome','o nome do paciente'],['dn','a data de nascimento'],['dt','o dia do procedimento'],['hr','o horário'],['proc','o procedimento']];
   for(const[k,t]of need)if(!$('#'+k).value.trim()){toast('Preencha '+t);$('#'+k).focus();return}
   if(!radio('plano')){toast('Escolha o convênio');return}
+  if(radio('status')!='agendado'&&radio('dsf')=='marcado'&&!$('#dsfDt').value){toast('Informe o dia em que foi marcado');$('#dsfDt').focus();return}
   const old=editId?DATA.find(r=>r.id==editId):null;
   const rec={...(old||{}),id:old?.id||uid(),nome:$('#nome').value.trim().toUpperCase(),dn:$('#dn').value,dt:$('#dt').value,hr:$('#hr').value,
     proc:$('#proc').value.trim(),esp:$('#esp').value||PROC2ESP[$('#proc').value.trim()]||'',cir:$('#cir').value.trim(),sala:$('#sala').value,dur:Number($('#dur').value),
-    anes:$('#anes').value,lat:$('#lat').value,plano:radio('plano'),status:radio('status'),dsf:radio('status')=='realizado'?radio('dsf'):'',mot:$('#mot').value.trim(),obs:$('#obs').value.trim(),criado:old?.criado||new Date().toISOString()};
+    anes:$('#anes').value,lat:$('#lat').value,plano:radio('plano'),status:radio('status'),dsf:radio('status')!='agendado'?radio('dsf'):'',dsfDt:radio('status')!='agendado'&&radio('dsf')=='marcado'?$('#dsfDt').value:'',mot:$('#mot').value.trim(),obs:$('#obs').value.trim(),criado:old?.criado||new Date().toISOString()};
   if(old&&(old.dt!=rec.dt||old.hr!=rec.hr)&&!old.orig)rec.orig={dt:old.dt,hr:old.hr};
   if(!['cancelado','remarcado'].includes(rec.status))rec.mot='';
   $('#saveBtn').disabled=true;const ok=await put(rec);$('#saveBtn').disabled=false;
@@ -458,7 +466,8 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-close]');if(t){t.closest('dialog').close();return}
   const ed=e.target.closest('[data-e]');if(ed){openForm(ed.dataset.e);return}
   const dl=e.target.closest('[data-d]');if(dl){const x=DATA.find(r=>r.id==dl.dataset.d);
-    if(await ask('Excluir cirurgia?',`${x.nome} – ${x.proc} (${br(x.dt)} ${x.hr}). Ela sai do mapa, mas os dados ficam guardados na aba “Excluídas”.`,'Excluir',true)){await del(x.id,$('#cfmIn').value.trim());toast('Movida para Excluídas');render()}return}
+    setRadio('xdsf',x.dsf||'');$('#xdsfDt').value=x.dsfDt||'';$('#xdsfDtBox').hidden=x.dsf!='marcado';
+    if(await ask('Excluir cirurgia?',`${x.nome} – ${x.proc} (${br(x.dt)} ${x.hr}). Ela sai do mapa, mas os dados ficam guardados na aba “Excluídas”.`,'Excluir',true)){await del(x.id,$('#cfmIn').value.trim(),radio('xdsf'),$('#xdsfDt').value);toast('Movida para Excluídas');render()}return}
   const rs=e.target.closest('[data-r]');if(rs){await restaurar(rs.dataset.r);toast('Cirurgia restaurada para o mapa');render();return}
   const st=e.target.closest('.st');if(st){fStatus=fStatus==st.dataset.s?'':st.dataset.s;$('#fSt').value='';render();return}
   const tb=e.target.closest('.tabs button');if(tb){view=tb.dataset.v;$$('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b==tb));render()}
