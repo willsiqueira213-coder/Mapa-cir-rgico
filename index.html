@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa Cirúrgico – Hospital Mirante</title>
+<meta name="claude:search" content="Aplicativo de mapa cirúrgico do Hospital Mirante para agendar e acompanhar cirurgias. A equipe cadastra paciente, data de nascimento, data e horário do procedimento, sala, cirurgião e convênio, e marca cada cirurgia como agendada, remarcada, cancelada ou realizada. Mostra visão do dia, da semana e lista completa com busca, filtros e impressão. Parecido com uma agenda de centro cirúrgico.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clínico, calmo, rápido de ler no meio do plantão
+   IDEA: o quadro do centro cirúrgico — horários grandes à esquerda, salas e status em etiquetas
+   PICTURE: o próprio mapa do dia, logo no topo
+   COLOUR and TYPE: verde-azulado de pijama cirúrgico, branco, coral para cancelado; Public Sans
+   LAYOUT: cabeçalho com logo, faixa de números do dia, abas Dia/Semana/Todas, cartões por horário */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7f7,#0e1516);--card:light-dark(#ffffff,#162022);--ink:light-dark(#102a2d,#e3eeee);--mut:light-dark(#5b7174,#93a9ab);
+--line:light-dark(#dbe5e5,#25363a);--pri:light-dark(#0c5c63,#3fb3b8);--pri2:light-dark(#0a4a50,#2c9498);--soft:light-dark(#e3f1f1,#183235);
+--ag:light-dark(#1f5fbf,#78a8f0);--agb:light-dark(#e6eefb,#1a2a42);--re:light-dark(#a35d00,#f0b25a);--reb:light-dark(#fdf1df,#3a2b14);
+--ca:light-dark(#c2362b,#f08077);--cab:light-dark(#fbe7e5,#3d1d1b);--ok:light-dark(#1d7a46,#6fd39a);--okb:light-dark(#e3f4ea,#173326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pri);color:#fff}
+.hd{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 0}
+.logo{display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;color:#fff;text-align:left}
+.logo .lg{height:54px;width:auto;max-width:180px;background:#fff;border-radius:10px;padding:6px;object-fit:contain;display:none}
+.logo .lgf{width:54px;height:54px;border-radius:12px;background:#fff;display:grid;place-items:center}
+.logo b{display:block;font-size:22px;line-height:1.1;font-weight:800}
+.logo small{font-size:14px;opacity:.85}
+.hd .sp{flex:1}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+header .btn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
+header .btn.new{background:#fff;color:#0c5c63;border-color:#fff}
+.btn svg{width:18px;height:18px}
+</style>
+<header>
+  <div class="wrap hd">
+    <button class="logo" id="logoBtn" title="Toque para trocar a logo">
+      <img class="lg" id="logoImg" alt="Logo Hospital Mirante">
+      <span class="lgf" id="logoFb" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="36" height="36"><path d="M4 32 L15 14 L21 23 L26 16 L36 32Z" fill="#0c5c63"/><path d="M15 14 L18.5 19.6 L15.6 24 L12 19.8Z" fill="#3fb3b8"/><circle cx="30" cy="9" r="4" fill="#f0b25a"/><rect x="17" y="26" width="6" height="2" fill="#fff"/><rect x="19" y="24" width="2" height="6" fill="#fff"/></svg>
+      </span>
+      <span><b>Mapa Cirúrgico</b><small>Hospital Mirante</small></span>
+    </button>
+    <span class="sp"></span>
+    <button class="btn" id="cfgBtn" title="Configurações e backup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ajustes</span></button>
+    <button class="btn" id="printBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Imprimir</span></button>
+    <button class="btn new" id="newBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Nova cirurgia</button>
+  </div>
+</header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:18px 0 6px}
+.dnav{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px}
+.dnav button{min-width:44px;min-height:40px;border:0;background:none;border-radius:8px;font-weight:700;font-size:18px}
+.dnav button:hover{background:var(--soft)}
+.dnav input{border:0;background:none;min-height:40px;font-weight:700;font-size:16px;padding:0 6px}
+.dtitle{font-size:clamp(22px,3.2vw,32px);font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+.dtitle small{display:block;font-size:14px;font-weight:500;color:var(--mut)}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-left:auto}
+.tabs button{min-height:40px;border:0;background:none;border-radius:8px;padding:0 16px;font-weight:600;color:var(--mut)}
+.tabs button[aria-pressed=true]{background:var(--pri);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:10px 0}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;border-left-width:5px}
+.st b{display:block;font-size:30px;line-height:1.1;font-weight:800}
+.st span{font-size:14px;color:var(--mut)}
+.st[aria-pressed=true]{box-shadow:0 0 0 2px var(--pri)}
+.planos{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:6px}
+.pl{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--soft);color:var(--pri2)}
+.filt{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:10px;padding:8px 0 16px}
+.filt input,.filt select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px;width:100%}
+@media(max-width:820px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.filt{grid-template-columns:1fr 1fr}.filt input{grid-column:1/-1}.tabs{margin-left:0;width:100%}.tabs button{flex:1}}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hd .btn span{display:none}}
+</style>
+<main class="wrap">
+  <div class="bar">
+    <div class="dnav">
+      <button id="prevD" aria-label="Dia anterior">‹</button>
+      <input type="date" id="dateIn" aria-label="Data do mapa">
+      <button id="nextD" aria-label="Próximo dia">›</button>
+      <button id="todayD" style="font-size:14px;padding:0 10px">Hoje</button>
+    </div>
+    <h1 class="dtitle" id="dTitle"></h1>
+    <div class="tabs" role="group" aria-label="Visualização">
+      <button data-v="dia" aria-pressed="true">Dia</button>
+      <button data-v="semana" aria-pressed="false">Semana</button>
+      <button data-v="todas" aria-pressed="false">Todas</button>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="planos" id="planos"></div>
+  <div class="filt">
+    <input type="search" id="q" placeholder="Buscar paciente, procedimento, cirurgião…" aria-label="Buscar">
+    <select id="fSt" aria-label="Filtrar status"><option value="">Todos os status</option></select>
+    <select id="fPl" aria-label="Filtrar convênio"><option value="">Todos os convênios</option></select>
+    <select id="fEsp" aria-label="Filtrar especialidade"><option value="">Todas as especialidades</option></select>
+  </div>
+
+<style>
+.day{display:grid;gap:10px;padding-bottom:40px}
+.slot{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:start}
+.slot .hr{font-size:26px;font-weight:800;line-height:1;padding-top:16px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--pri)}
+.slot .hr small{display:block;font-size:13px;font-weight:500;color:var(--mut);margin-top:4px}
+.cx{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-left:6px solid var(--c,var(--ag));display:grid;gap:6px}
+.cx.cancelado{opacity:.78}.cx.cancelado .nm{text-decoration:line-through;text-decoration-thickness:2px}
+.cx .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cx .nm{font-size:19px;font-weight:700;margin-right:auto}
+.cx .pr{font-weight:600}
+.cx .meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut)}
+.cx .note{font-size:14px;background:var(--bg);border-radius:8px;padding:6px 10px}
+.chip{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.s-agendado{--c:var(--ag);background:var(--agb);color:var(--ag)}
+.s-remarcado{--c:var(--re);background:var(--reb);color:var(--re)}
+.s-cancelado{--c:var(--ca);background:var(--cab);color:var(--ca)}
+.s-realizado{--c:var(--ok);background:var(--okb);color:var(--ok)}
+.cx.agendado{--c:var(--ag)}.cx.remarcado{--c:var(--re)}.cx.cancelado{--c:var(--ca)}.cx.realizado{--c:var(--ok)}
+.plc{background:var(--soft);color:var(--pri2)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.acts button,.acts select{min-height:40px;border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:0 12px;font-size:14px;font-weight:600}
+.acts .del{color:var(--ca)}
+.empty{text-align:center;padding:48px 16px;color:var(--mut);background:var(--card);border:1px dashed var(--line);border-radius:14px}
+.empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:4px}
+@media(max-width:600px){.slot{grid-template-columns:1fr;gap:4px}.slot .hr{padding-top:6px;font-size:22px}.slot .hr small{display:inline;margin-left:8px}}
+</style>
+  <section id="view" class="day"></section>
+</main>
+
+<style>
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;padding-bottom:40px}
+.wd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:160px}
+.wd h3{margin:0 0 6px;font-size:14px;color:var(--mut);font-weight:600}
+.wd h3 b{display:block;font-size:22px;color:var(--ink)}
+.wd.hoje{box-shadow:0 0 0 2px var(--pri)}
+.wi{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--c);background:var(--bg);border-radius:6px;padding:5px 7px;margin-bottom:5px;font-size:13px;line-height:1.3}
+.wi b{font-variant-numeric:tabular-nums}
+@media(max-width:900px){.week{grid-template-columns:1fr}.wd{min-height:0}}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700;background:var(--soft)}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+@media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+</style>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;width:min(720px,96vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(8,30,33,.55)}
+.dh{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+.dh h2{margin:0;font-size:20px;margin-right:auto}
+.x{min-width:44px;min-height:44px;border:0;background:none;font-size:26px;border-radius:10px}
+.fb{padding:16px 20px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.f{display:grid;gap:4px;grid-column:span 3}
+.f.s2{grid-column:span 2}.f.s6{grid-column:1/-1}
+.f label{font-size:14px;font-weight:600}
+.f input,.f select,.f textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px;width:100%}
+.f textarea{min-height:72px;resize:vertical}
+.f .hint{font-size:13px;color:var(--mut)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{flex:1;min-width:110px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--line);border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;padding:0 8px;text-align:center}
+.seg input:checked+span{border-color:var(--c);background:var(--cb);color:var(--c)}
+.seg input:focus-visible+span{outline:3px solid var(--pri);outline-offset:2px}
+.warn{grid-column:1/-1;background:var(--reb);color:var(--re);border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600}
+.df{display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card)}
+@media(max-width:600px){.f,.f.s2{grid-column:1/-1}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:transform .25s;z-index:50;max-width:92vw}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.sync{font-size:13px;color:var(--mut);padding:0 0 30px;text-align:center}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px;overflow-x:auto;white-space:pre}
+#printArea{display:none}
+@media print{
+  header,main,.sync,dialog,.toast{display:none!important}
+  #printArea{display:block;color:#000;font:12px/1.35 "Public Sans",Arial,sans-serif}
+  #printArea .ph{display:flex;align-items:center;gap:14px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+  #printArea .ph img{height:50px}
+  #printArea h1{font-size:18px;margin:0}
+  #printArea table{background:#fff;border-radius:0;font-size:11px}
+  #printArea th{background:#eee;color:#000}
+  #printArea th,#printArea td{border:1px solid #999;padding:5px 6px}
+  #printArea .sig{display:flex;gap:40px;margin-top:40px}
+  #printArea .sig div{flex:1;border-top:1px solid #000;text-align:center;padding-top:4px}
+  @page{size:A4 landscape;margin:12mm}
+}
+</style>
+<p class="sync wrap" id="sync"></p>
+<div id="printArea"></div>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+<input type="file" id="impFile" accept="application/json,.json" hidden>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog" novalidate>
+    <div class="dh"><h2 id="frmT">Nova cirurgia</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+    <div class="fb">
+      <div class="f s6"><label for="nome">Nome do paciente *</label><input id="nome" required autocomplete="off"></div>
+      <div class="f s2"><label for="dn">Data de nascimento *</label><input id="dn" type="date" required><span class="hint" id="idade"></span></div>
+      <div class="f s2"><label for="dt">Dia do procedimento *</label><input id="dt" type="date" required></div>
+      <div class="f s2"><label for="hr">Horário *</label><input id="hr" type="time" required step="300"></div>
+      <div class="f s6"><label for="proc">Procedimento *</label><input id="proc" list="procList" required placeholder="Digite para buscar entre as cirurgias…" autocomplete="off"><datalist id="procList"></datalist></div>
+      <div class="f s2"><label for="esp">Especialidade</label><select id="esp"></select></div>
+      <div class="f s2"><label for="cir">Cirurgião</label><input id="cir" autocomplete="off" list="cirList"><datalist id="cirList"></datalist></div>
+      <div class="f s2"><label for="sala">Sala</label><select id="sala"></select></div>
+      <div class="f s2"><label for="dur">Duração prevista</label><select id="dur"></select></div>
+      <div class="f s2"><label for="anes">Anestesia</label><select id="anes"><option value="">—</option><option>Geral</option><option>Raquianestesia</option><option>Peridural</option><option>Bloqueio</option><option>Local</option><option>Sedação</option></select></div>
+      <div class="f s2"><label for="lat">Lateralidade</label><select id="lat"><option value="">Não se aplica</option><option>Direita</option><option>Esquerda</option><option>Bilateral</option></select></div>
+      <div class="f s6"><label>Convênio *</label><div class="seg" id="plSeg"></div></div>
+      <div class="f s6"><label>Status *</label><div class="seg" id="stSeg"></div></div>
+      <div class="f s6" id="motBox" hidden><label for="mot" id="motL">Motivo</label><input id="mot" autocomplete="off"></div>
+      <div class="f s6"><label for="obs">Observações (alergias, materiais, OPME, reserva de sangue, UTI…)</label><textarea id="obs"></textarea></div>
+      <div class="warn" id="warn" hidden></div>
+    </div>
+    <div class="df"><button type="button" class="btn" data-close>Cancelar</button><button type="submit" class="btn pri" id="saveBtn">Salvar</button></div>
+  </form>
+</dialog>
+
+<dialog id="cfm" style="width:min(440px,94vw)">
+  <div class="dh"><h2 id="cfmT">Confirmar</h2></div>
+  <p id="cfmM" style="padding:4px 20px;margin:12px 0"></p>
+  <div class="df"><button class="btn" id="cfmNo">Voltar</button><button class="btn pri" id="cfmYes" style="background:var(--ca);border-color:var(--ca)">Confirmar</button></div>
+</dialog>
+
+<dialog id="cfg">
+  <div class="dh"><h2>Ajustes e backup</h2><button type="button" class="x" data-close aria-label="Fechar">×</button></div>
+  <div class="fb">
+    <div class="f s6"><b>Logo do hospital</b><span class="hint">Coloque o arquivo <code>logo.png</code> no mesmo repositório do app, ou escolha uma imagem aqui (fica salva neste aparelho).</span>
+      <div class="acts"><button type="button" id="logoPick">Escolher logo</button><button type="button" id="logoClr">Voltar ao padrão</button></div></div>
+    <div class="f s6"><b>Banco de dados compartilhado (Supabase)</b><span class="hint">Preenchido, o mapa aparece igual em todos os computadores e celulares. Vazio, os dados ficam só neste aparelho.</span></div>
+    <div class="f s6"><label for="sbUrl">URL do projeto</label><input id="sbUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
+    <div class="f s6"><label for="sbKey">Chave anon (public)</label><input id="sbKey" autocomplete="off"></div>
+    <div class="f s6"><details><summary style="cursor:pointer;font-weight:600">SQL para criar a tabela no Supabase</summary><pre id="sql"></pre><div class="acts"><button type="button" id="cpSql">Copiar SQL</button></div></details></div>
+    <div class="f s6"><b>Backup</b><div class="acts"><button type="button" id="expCsv">Exportar planilha (CSV)</button><button type="button" id="expJson">Baixar backup (JSON)</button><button type="button" id="impJson">Restaurar backup</button><button type="button" id="demo">Carregar exemplo</button></div></div>
+  </div>
+  <div class="df"><button type="button" class="btn" data-close>Fechar</button><button type="button" class="btn pri" id="sbSave">Salvar conexão</button></div>
+</dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const br=s=>s?s.split('-').reverse().join('/'):'';
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const DOW=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const idade=dn=>{if(!dn)return'';const b=pd(dn),t=new Date();let a=t.getFullYear()-b.getFullYear();if(t.getMonth()<b.getMonth()||(t.getMonth()==b.getMonth()&&t.getDate()<b.getDate()))a--;if(a<1){let m=(t.getFullYear()-b.getFullYear())*12+t.getMonth()-b.getMonth();if(t.getDate()<b.getDate())m--;return Math.max(m,0)+(m==1?' mês':' meses')}return a+(a==1?' ano':' anos')};
+
+const STATUS=[['agendado','Agendado','var(--ag)','var(--agb)'],['remarcado','Remarcado','var(--re)','var(--reb)'],['cancelado','Cancelado','var(--ca)','var(--cab)'],['realizado','Realizado','var(--ok)','var(--okb)']];
+const STN=Object.fromEntries(STATUS.map(s=>[s[0],s[1]]));
+const PLANOS=['SUS','PARTICULAR','UNIMED','DONA HELENA','HAPVIDA'];
+const SALAS=['Sala 1','Sala 2','Sala 3','Sala 4','Sala 5','Sala de Pequenos Procedimentos','Centro Obstétrico','Hemodinâmica'];
+const DURS=[30,45,60,90,120,150,180,240,300,360,480];
+const PROC={
+'Cirurgia Geral':['Colecistectomia videolaparoscópica','Colecistectomia aberta','Apendicectomia videolaparoscópica','Apendicectomia aberta','Herniorrafia inguinal unilateral','Herniorrafia inguinal bilateral','Herniorrafia umbilical','Herniorrafia epigástrica','Herniorrafia incisional / ventral','Hernioplastia com tela videolaparoscópica','Laparotomia exploradora','Laparoscopia diagnóstica','Gastrectomia parcial','Gastrectomia total','Gastrostomia','Jejunostomia','Fundoplicatura (cirurgia antirrefluxo)','Esplenectomia','Hepatectomia parcial','Derivação biliodigestiva','Exploração de vias biliares','Pancreatectomia / Duodenopancreatectomia','Enterectomia','Colectomia direita','Colectomia esquerda','Retossigmoidectomia','Colostomia','Ileostomia','Reconstrução de trânsito intestinal','Gastroplastia (bariátrica) – bypass gástrico','Gastrectomia vertical (sleeve)','Exérese de cisto sebáceo','Exérese de lipoma','Exérese de lesão de pele','Drenagem de abscesso','Desbridamento cirúrgico','Cantoplastia (unha encravada)','Biópsia de linfonodo','Tireoidectomia total','Tireoidectomia parcial','Paratireoidectomia','Traqueostomia','Implante de cateter de longa permanência (Port-a-cath)','Passagem de cateter para hemodiálise','Retirada de cateter totalmente implantável','Amputação de membro','Amputação de dedo'],
+'Coloproctologia':['Hemorroidectomia','Fistulectomia anal','Fissurectomia / Esfincterotomia','Exérese de cisto pilonidal','Ressecção de plicoma anal','Ressecção de condiloma','Colonoscopia com polipectomia'],
+'Ortopedia e Traumatologia':['Artroplastia total de quadril','Artroplastia parcial de quadril','Artroplastia total de joelho','Artroscopia de joelho – meniscectomia','Reconstrução do ligamento cruzado anterior (LCA)','Artroscopia de ombro – reparo do manguito rotador','Artroplastia de ombro','Osteossíntese de fêmur proximal','Osteossíntese de fêmur diafisário','Osteossíntese de tíbia','Osteossíntese de tornozelo','Osteossíntese de rádio distal','Osteossíntese de úmero','Osteossíntese de clavícula','Osteossíntese de patela','Redução fechada com fixação percutânea','Fixador externo','Retirada de material de síntese','Correção de hálux valgo (joanete)','Liberação do túnel do carpo','Tenorrafia / Tenólise','Liberação de dedo em gatilho','Exérese de cisto sinovial','Artrodese de coluna','Discectomia lombar','Microdiscectomia','Laminectomia descompressiva','Fasciotomia','Limpeza cirúrgica de fratura exposta'],
+'Ginecologia':['Histerectomia total abdominal','Histerectomia videolaparoscópica','Histerectomia vaginal','Miomectomia','Ooforectomia','Salpingectomia','Laqueadura tubária','Cistectomia ovariana','Histeroscopia cirúrgica','Histeroscopia diagnóstica','Curetagem uterina','AMIU (aspiração manual intrauterina)','Conização / CAF','Perineoplastia','Colpoperineoplastia','Correção de incontinência urinária (sling)','Exérese de cisto de Bartholin','Videolaparoscopia para endometriose','Mastectomia','Quadrantectomia','Nodulectomia de mama','Biópsia de linfonodo sentinela'],
+'Obstetrícia':['Cesariana','Cesariana com laqueadura','Parto normal','Curetagem pós-aborto','Cerclagem uterina','Gravidez ectópica – salpingectomia','Revisão do canal de parto'],
+'Urologia':['Ressecção transuretral de próstata (RTU)','Prostatectomia radical','Prostatectomia aberta','Ressecção transuretral de bexiga','Ureterolitotripsia (litotripsia ureteral)','Nefrolitotripsia percutânea','Cistolitotripsia','Implante de cateter duplo J','Retirada de cateter duplo J','Nefrectomia','Postectomia (circuncisão)','Vasectomia','Orquiectomia','Hidrocelectomia','Varicocelectomia','Orquidopexia','Uretrotomia interna','Cistoscopia','Biópsia de próstata'],
+'Vascular':['Safenectomia unilateral','Safenectomia bilateral','Tratamento de varizes (ressecção)','Endarterectomia de carótida','Confecção de fístula arteriovenosa','Embolectomia','Ponte (bypass) arterial','Correção de aneurisma de aorta','Angioplastia periférica','Amputação transmetatarsiana'],
+'Otorrinolaringologia':['Amigdalectomia','Adenoidectomia','Adenoamigdalectomia','Septoplastia','Turbinectomia','Septoplastia com turbinectomia','Sinusectomia (cirurgia endoscópica nasal)','Timpanoplastia','Miringotomia com tubo de ventilação','Microcirurgia de laringe','Rinosseptoplastia'],
+'Oftalmologia':['Facectomia com implante de lente (catarata)','Pterígio – exérese','Vitrectomia','Trabeculectomia (glaucoma)','Correção de estrabismo','Calázio – exérese','Blefaroplastia','Sondagem de vias lacrimais'],
+'Cirurgia Plástica':['Mamoplastia redutora','Mamoplastia de aumento (prótese)','Mastopexia','Abdominoplastia','Lipoaspiração','Rinoplastia','Blefaroplastia','Otoplastia','Ritidoplastia','Reconstrução mamária','Enxerto de pele','Retalho cutâneo','Correção de cicatriz'],
+'Neurocirurgia':['Craniotomia para tumor','Craniotomia para hematoma','Drenagem de hematoma subdural crônico','Derivação ventrículo-peritoneal (DVP)','Microcirurgia de coluna cervical','Artrodese cervical','Clipagem de aneurisma cerebral'],
+'Cirurgia Cardíaca':['Revascularização do miocárdio','Troca valvar','Implante de marca-passo','Troca de gerador de marca-passo','Cateterismo cardíaco','Angioplastia coronariana'],
+'Cirurgia Torácica':['Drenagem de tórax','Lobectomia pulmonar','Segmentectomia pulmonar','Pleuroscopia / Pleurodese','Decorticação pulmonar','Biópsia pulmonar','Simpatectomia (hiperidrose)'],
+'Cirurgia Pediátrica':['Herniorrafia inguinal infantil','Postectomia infantil','Orquidopexia infantil','Piloromiotomia','Apendicectomia infantil','Correção de hipospádia'],
+'Cabeça e Pescoço':['Parotidectomia','Exérese de glândula submandibular','Esvaziamento cervical','Exérese de cisto tireoglosso','Biópsia de lesão oral'],
+'Bucomaxilofacial':['Exodontia de terceiros molares','Redução de fratura de mandíbula','Redução de fratura de face','Cirurgia ortognática'],
+'Endoscopia':['Endoscopia digestiva alta','Colonoscopia','CPRE','Broncoscopia']};
+const ESPS=Object.keys(PROC);
+const PROC2ESP={};ESPS.forEach(e=>PROC[e].forEach(p=>{if(!PROC2ESP[p])PROC2ESP[p]=e}));
+
+let DATA=[],view='dia',cur=ymd(new Date()),editId=null,fStatus='';
+let cfg=LS.get('mc.cfg',{url:'',key:''});
+const remote=()=>cfg.url&&cfg.key;
+
+/* ---------- armazenamento ---------- */
+const sbH=()=>({apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'});
+const base=()=>cfg.url.replace(/\/+$/,'')+'/rest/v1/cirurgias';
+async function load(){
+  if(remote()){
+    try{const r=await fetch(base()+'?select=id,dados',{headers:sbH()});if(!r.ok)throw new Error(r.status);
+      DATA=(await r.json()).map(x=>({...x.dados,id:x.id}));LS.set('mc.cache',DATA);setSync('ok');return}
+    catch(e){DATA=LS.get('mc.cache',[]);setSync('err');return}
+  }
+  DATA=LS.get('mc.data',[]);setSync('local');
+}
+async function put(rec){
+  rec.atualizado=new Date().toISOString();
+  const i=DATA.findIndex(x=>x.id==rec.id);if(i>=0)DATA[i]=rec;else DATA.push(rec);
+  if(remote()){
+    try{const r=await fetch(base(),{method:'POST',headers:{...sbH(),Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{id:rec.id,dados:rec}])});if(!r.ok)throw new Error(r.status);LS.set('mc.cache',DATA);setSync('ok')}
+    catch(e){setSync('err');toast('Sem conexão: não foi salvo no servidor');return false}
+  }else LS.set('mc.data',DATA);
+  return true;
+}
+async function del(id){
+  DATA=DATA.filter(x=>x.id!=id);
+  if(remote()){try{const r=await fetch(base()+'?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:sbH()});if(!r.ok)throw new Error(r.status);setSync('ok')}catch(e){setSync('err');toast('Sem conexão: exclusão não enviada')}}
+  else LS.set('mc.data',DATA);
+}
+function setSync(s){const now=new Date();const h=pad(now.getHours())+':'+pad(now.getMinutes());
+  $('#sync').textContent=s=='ok'?'Conectado ao banco do hospital · atualizado às '+h:s=='err'?'Sem conexão com o banco – mostrando a última cópia salva neste aparelho':'Dados salvos somente neste aparelho · conecte o Supabase em Ajustes para compartilhar entre a equipe';}
+
+/* ---------- utilidades ---------- */
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const durTxt=m=>m<60?m+' min':(m%60?Math.floor(m/60)+'h'+pad(m%60):m/60+'h');
+const fimHr=(h,m)=>{if(!h)return'';const[a,b]=h.split(':').map(Number);const t=a*60+b+Number(m||0);return pad(Math.floor(t/60)%24)+':'+pad(t%60)};
+const toMin=h=>{const[a,b]=(h||'0:0').split(':').map(Number);return a*60+b};
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function ask(title,msg,yes='Confirmar'){return new Promise(res=>{$('#cfmT').textContent=title;$('#cfmM').textContent=msg;$('#cfmYes').textContent=yes;const d=$('#cfm');
+  const done=v=>{d.close();$('#cfmYes').onclick=$('#cfmNo').onclick=null;res(v)};$('#cfmYes').onclick=()=>done(true);$('#cfmNo').onclick=()=>done(false);d.showModal()})}
+
+function filtered(list){
+  const q=$('#q').value.trim().toLowerCase(),pl=$('#fPl').value,es=$('#fEsp').value,st=$('#fSt').value||fStatus;
+  return list.filter(x=>(!q||[x.nome,x.proc,x.cir,x.sala,x.obs].join(' ').toLowerCase().includes(q))&&(!pl||x.plano==pl)&&(!es||x.esp==es)&&(!st||x.status==st));
+}
+const sortF=(a,b)=>(a.dt+a.hr).localeCompare(b.dt+b.hr)||(a.sala||'').localeCompare(b.sala||'');
+
+/* ---------- renderização ---------- */
+function render(){
+  const d=pd(cur);$('#dateIn').value=cur;
+  let scope;
+  if(view=='dia'){scope=DATA.filter(x=>x.dt==cur);$('#dTitle').innerHTML=esc(DOW[d.getDay()])+', '+d.getDate()+' de '+MES[d.getMonth()]+'<small>'+(cur==ymd(new Date())?'Hoje · ':'')+'Mapa do dia</small>'}
+  else if(view=='semana'){const s=addD(cur,-d.getDay()),e=addD(s,6);scope=DATA.filter(x=>x.dt>=s&&x.dt<=e);$('#dTitle').innerHTML='Semana de '+esc(br(s).slice(0,5))+' a '+esc(br(e))+'<small>Visão semanal</small>'}
+  else{scope=DATA;$('#dTitle').innerHTML='Todas as cirurgias<small>'+DATA.length+' registros</small>'}
+  /* números */
+  const cnt=k=>scope.filter(x=>x.status==k).length;
+  $('#stats').innerHTML=`<button class="st" style="border-left-color:var(--pri)" data-s="" aria-pressed="${!fStatus}"><b>${scope.length}</b><span>Total</span></button>`+
+    STATUS.map(s=>`<button class="st" style="border-left-color:${s[2]}" data-s="${s[0]}" aria-pressed="${fStatus==s[0]}"><b style="color:${s[2]}">${cnt(s[0])}</b><span>${s[1]}${cnt(s[0])==1?'':'s'}</span></button>`).join('');
+  const ativos=scope.filter(x=>x.status!='cancelado');
+  $('#planos').innerHTML=PLANOS.map(p=>{const n=ativos.filter(x=>x.plano==p).length;return n?`<span class="pl">${esc(p)}: ${n}</span>`:''}).join('');
+  const list=filtered(scope).sort(sortF);
+  const v=$('#view');
+  if(!list.length){v.className='day';v.innerHTML=`<div class="empty"><b>${scope.length?'Nada com esses filtros':'Nenhuma cirurgia '+(view=='dia'?'neste dia':view=='semana'?'nesta semana':'cadastrada')}</b>Toque em “Nova cirurgia” para agendar.</div>`;return}
+  if(view=='dia'){v.className='day';v.innerHTML=list.map(card).join('')}
+  else if(view=='semana'){v.className='week';const s=addD(cur,-d.getDay()),hj=ymd(new Date());
+    v.innerHTML=[0,1,2,3,4,5,6].map(i=>{const k=addD(s,i),dd=pd(k),it=list.filter(x=>x.dt==k);
+      return `<div class="wd${k==hj?' hoje':''}"><h3>${DOW[i].slice(0,3)} <b>${dd.getDate()}/${pad(dd.getMonth()+1)}</b></h3>${it.map(x=>`<button class="wi s-${esc(x.status)}" style="color:inherit" data-e="${esc(x.id)}"><b>${esc(x.hr)}</b> · ${esc(x.nome)}<br><span style="color:var(--mut)">${esc(x.proc)}</span></button>`).join('')||'<span style="font-size:13px;color:var(--mut)">Livre</span>'}</div>`}).join('')}
+  else{v.className='';v.innerHTML=`<table class="stack"><thead><tr><th>Data</th><th>Hora</th><th>Paciente</th><th>Idade</th><th>Procedimento</th><th>Sala</th><th>Convênio</th><th>Status</th></tr></thead><tbody>${list.map(x=>`<tr class="click" data-e="${esc(x.id)}"><td class="n">${esc(br(x.dt))}</td><td class="n">${esc(x.hr)}</td><td><b>${esc(x.nome)}</b></td><td class="n">${esc(idade(x.dn))}</td><td>${esc(x.proc)}</td><td>${esc(x.sala)}</td><td>${esc(x.plano)}</td><td><span class="chip s-${esc(x.status)}">${esc(STN[x.status]||x.status)}</span></td></tr>`).join('')}</tbody></table>`}
+}
+function card(x){
+  return `<div class="slot"><div class="hr">${esc(x.hr)}<small>até ${esc(fimHr(x.hr,x.dur))}</small></div>
+  <article class="cx ${esc(x.status)}">
+    <div class="top"><span class="nm">${esc(x.nome)}</span><span class="chip plc">${esc(x.plano)}</span><span class="chip s-${esc(x.status)}">${esc(STN[x.status]||x.status)}</span></div>
+    <div class="pr">${esc(x.proc)}${x.lat?' · '+esc(x.lat):''}</div>
+    <div class="meta"><span>Nasc. ${esc(br(x.dn))} (${esc(idade(x.dn))})</span>${x.sala?`<span>${esc(x.sala)}</span>`:''}${x.esp?`<span>${esc(x.esp)}</span>`:''}${x.cir?`<span>Dr(a). ${esc(x.cir)}</span>`:''}${x.anes?`<span>Anestesia: ${esc(x.anes)}</span>`:''}<span>${esc(durTxt(Number(x.dur||60)))}</span></div>
+    ${x.orig?`<div class="note" style="color:var(--re)">Remarcada de ${esc(br(x.orig.dt))} às ${esc(x.orig.hr)}${x.mot&&x.status=='remarcado'?' · '+esc(x.mot):''}</div>`:''}
+    ${x.status=='cancelado'&&x.mot?`<div class="note" style="color:var(--ca)">Motivo do cancelamento: ${esc(x.mot)}</div>`:''}
+    ${x.obs?`<div class="note">${esc(x.obs)}</div>`:''}
+    <div class="acts"><button data-e="${esc(x.id)}">Editar</button><select data-q="${esc(x.id)}" aria-label="Mudar status">${STATUS.map(s=>`<option value="${s[0]}"${s[0]==x.status?' selected':''}>${s[1]}</option>`).join('')}</select><button class="del" data-d="${esc(x.id)}">Excluir</button></div>
+  </article></div>`;
+}
+
+/* ---------- formulário ---------- */
+function fillSelects(){
+  $('#fSt').innerHTML='<option value="">Todos os status</option>'+STATUS.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('');
+  $('#fPl').innerHTML='<option value="">Todos os convênios</option>'+PLANOS.map(p=>`<option>${p}</option>`).join('');
+  $('#fEsp').innerHTML='<option value="">Todas as especialidades</option>'+ESPS.map(e=>`<option>${e}</option>`).join('');
+  $('#esp').innerHTML='<option value="">—</option>'+ESPS.map(e=>`<option>${e}</option>`).join('');
+  $('#sala').innerHTML=SALAS.map(s=>`<option>${s}</option>`).join('');
+  $('#dur').innerHTML=DURS.map(m=>`<option value="${m}"${m==60?' selected':''}>${durTxt(m)}</option>`).join('');
+  $('#procList').innerHTML=ESPS.flatMap(e=>PROC[e].map(p=>`<option value="${esc(p)}">${esc(e)}</option>`)).join('');
+  $('#plSeg').innerHTML=PLANOS.map(p=>`<label style="--c:var(--pri);--cb:var(--soft)"><input type="radio" name="plano" value="${p}"><span>${p}</span></label>`).join('');
+  $('#stSeg').innerHTML=STATUS.map(s=>`<label style="--c:${s[2]};--cb:${s[3]}"><input type="radio" name="status" value="${s[0]}"><span>${s[1]}</span></label>`).join('');
+}
+const radio=n=>($(`input[name=${n}]:checked`)||{}).value||'';
+const setRadio=(n,v)=>$$(`input[name=${n}]`).forEach(r=>r.checked=r.value==v);
+function openForm(id){
+  editId=id||null;const x=id?DATA.find(r=>r.id==id):null;
+  $('#frmT').textContent=x?'Editar cirurgia':'Nova cirurgia';
+  $('#nome').value=x?.nome||'';$('#dn').value=x?.dn||'';$('#dt').value=x?.dt||cur;$('#hr').value=x?.hr||'07:00';
+  $('#proc').value=x?.proc||'';$('#esp').value=x?.esp||'';$('#cir').value=x?.cir||'';$('#sala').value=x?.sala||SALAS[0];
+  $('#dur').value=x?.dur||60;$('#anes').value=x?.anes||'';$('#lat').value=x?.lat||'';$('#obs').value=x?.obs||'';$('#mot').value=x?.mot||'';
+  setRadio('plano',x?.plano||'');setRadio('status',x?.status||'agendado');
+  const cirs=[...new Set(DATA.map(r=>r.cir).filter(Boolean))].sort();$('#cirList').innerHTML=cirs.map(c=>`<option value="${esc(c)}">`).join('');
+  upd();$('#dlg').showModal();setTimeout(()=>$('#nome').focus(),50);
+}
+function upd(){
+  $('#idade').textContent=$('#dn').value?'Idade: '+idade($('#dn').value):'';
+  const st=radio('status'),x=editId?DATA.find(r=>r.id==editId):null;
+  // se mudou data/hora de cirurgia existente, sugere "remarcado"
+  if(x&&x.status!='cancelado'&&($('#dt').value!=x.dt||$('#hr').value!=x.hr)&&st=='agendado'){setRadio('status','remarcado')}
+  const s2=radio('status');$('#motBox').hidden=!(s2=='cancelado'||s2=='remarcado');
+  $('#motL').textContent=s2=='cancelado'?'Motivo do cancelamento':'Motivo da remarcação';
+  // conflito de sala
+  const dt=$('#dt').value,hr=$('#hr').value,sala=$('#sala').value,dur=Number($('#dur').value);
+  const a=toMin(hr),b=a+dur;
+  const cf=DATA.filter(r=>r.id!=editId&&r.dt==dt&&r.sala==sala&&r.status!='cancelado'&&s2!='cancelado'&&toMin(r.hr)<b&&toMin(r.hr)+Number(r.dur||60)>a);
+  const w=$('#warn');w.hidden=!cf.length;w.textContent=cf.length?`Atenção: ${sala} já ocupada nesse horário – `+cf.map(r=>r.hr+' '+r.nome).join(', '):'';
+}
+$('#frm').addEventListener('input',upd);$('#frm').addEventListener('change',upd);
+$('#proc').addEventListener('change',()=>{const e=PROC2ESP[$('#proc').value];if(e)$('#esp').value=e});
+$('#frm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const need=[['nome','o nome do paciente'],['dn','a data de nascimento'],['dt','o dia do procedimento'],['hr','o horário'],['proc','o procedimento']];
+  for(const[k,t]of need)if(!$('#'+k).value.trim()){toast('Preencha '+t);$('#'+k).focus();return}
+  if(!radio('plano')){toast('Escolha o convênio');return}
+  const old=editId?DATA.find(r=>r.id==editId):null;
+  const rec={...(old||{}),id:old?.id||uid(),nome:$('#nome').value.trim().toUpperCase(),dn:$('#dn').value,dt:$('#dt').value,hr:$('#hr').value,
+    proc:$('#proc').value.trim(),esp:$('#esp').value||PROC2ESP[$('#proc').value.trim()]||'',cir:$('#cir').value.trim(),sala:$('#sala').value,dur:Number($('#dur').value),
+    anes:$('#anes').value,lat:$('#lat').value,plano:radio('plano'),status:radio('status'),mot:$('#mot').value.trim(),obs:$('#obs').value.trim(),criado:old?.criado||new Date().toISOString()};
+  if(old&&(old.dt!=rec.dt||old.hr!=rec.hr)&&!old.orig)rec.orig={dt:old.dt,hr:old.hr};
+  if(!['cancelado','remarcado'].includes(rec.status))rec.mot='';
+  $('#saveBtn').disabled=true;const ok=await put(rec);$('#saveBtn').disabled=false;
+  $('#dlg').close();if(ok)toast(old?'Cirurgia atualizada':'Cirurgia agendada');cur=rec.dt;render();
+});
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-close]');if(t){t.closest('dialog').close();return}
+  const ed=e.target.closest('[data-e]');if(ed){openForm(ed.dataset.e);return}
+  const dl=e.target.closest('[data-d]');if(dl){const x=DATA.find(r=>r.id==dl.dataset.d);
+    if(await ask('Excluir cirurgia?',`${x.nome} – ${x.proc} (${br(x.dt)} ${x.hr}). Para registrar que não aconteceu, prefira marcar como “Cancelado”.`,'Excluir')){await del(x.id);toast('Cirurgia excluída');render()}return}
+  const st=e.target.closest('.st');if(st){fStatus=fStatus==st.dataset.s?'':st.dataset.s;$('#fSt').value='';render();return}
+  const tb=e.target.closest('.tabs button');if(tb){view=tb.dataset.v;$$('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b==tb));render()}
+});
+document.addEventListener('change',async e=>{
+  const s=e.target.closest('[data-q]');if(!s)return;const x=DATA.find(r=>r.id==s.dataset.q);
+  if(s.value=='cancelado'||s.value=='remarcado'){openForm(x.id);setRadio('status',s.value);upd();$('#mot').focus();s.value=x.status;return}
+  await put({...x,status:s.value});toast('Status: '+STN[s.value]);render();
+});
+$('#newBtn').onclick=()=>openForm();
+$('#prevD').onclick=()=>{cur=addD(cur,view=='semana'?-7:-1);render()};
+$('#nextD').onclick=()=>{cur=addD(cur,view=='semana'?7:1);render()};
+$('#todayD').onclick=()=>{cur=ymd(new Date());render()};
+$('#dateIn').onchange=e=>{if(e.target.value){cur=e.target.value;render()}};
+['#q','#fPl','#fEsp'].forEach(s=>$(s).addEventListener('input',render));
+$('#fSt').addEventListener('change',()=>{fStatus='';render()});
+document.addEventListener('keydown',e=>{if(e.key=='n'&&!e.target.closest('input,textarea,select,dialog')){e.preventDefault();openForm()}});
+
+/* ---------- logo ---------- */
+function showLogo(src){const i=$('#logoImg');i.onload=()=>{i.style.display='block';$('#logoFb').style.display='none'};i.onerror=()=>{i.style.display='none';$('#logoFb').style.display='grid'};i.src=src}
+showLogo(LS.get('mc.logo','')||'logo.png');
+const pickLogo=()=>$('#logoFile').click();
+$('#logoBtn').onclick=pickLogo;$('#logoPick').onclick=pickLogo;
+$('#logoClr').onclick=()=>{try{localStorage.removeItem('mc.logo')}catch(e){}showLogo('logo.png');toast('Logo padrão restaurada')};
+$('#logoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{showLogo(r.result);if(!LS.set('mc.logo',r.result))toast('Imagem grande demais para guardar');else toast('Logo atualizada')};r.readAsDataURL(f);e.target.value=''};
+
+/* ---------- impressão ---------- */
+$('#printBtn').onclick=()=>{
+  const d=pd(cur),list=DATA.filter(x=>x.dt==cur).sort(sortF),logo=$('#logoImg').style.display=='block'?$('#logoImg').src:'';
+  $('#printArea').innerHTML=`<div class="ph">${logo?`<img src="${esc(logo)}" alt="">`:''}<div><h1>Hospital Mirante – Mapa Cirúrgico</h1>${esc(DOW[d.getDay()])}, ${esc(br(cur))} · ${list.filter(x=>x.status!='cancelado').length} cirurgias ativas</div></div>
+  <table><thead><tr><th>Hora</th><th>Sala</th><th>Paciente</th><th>Nasc. / Idade</th><th>Procedimento</th><th>Cirurgião</th><th>Anestesia</th><th>Convênio</th><th>Status</th><th>Observações</th></tr></thead><tbody>
+  ${list.map(x=>`<tr><td>${esc(x.hr)}–${esc(fimHr(x.hr,x.dur))}</td><td>${esc(x.sala)}</td><td><b>${esc(x.nome)}</b></td><td>${esc(br(x.dn))}<br>${esc(idade(x.dn))}</td><td>${esc(x.proc)}${x.lat?' ('+esc(x.lat)+')':''}</td><td>${esc(x.cir)}</td><td>${esc(x.anes)}</td><td>${esc(x.plano)}</td><td>${esc(STN[x.status])}${x.mot?'<br>'+esc(x.mot):''}</td><td>${esc(x.obs)}</td></tr>`).join('')||'<tr><td colspan="10">Nenhuma cirurgia neste dia.</td></tr>'}
+  </tbody></table><div class="sig"><div>Enfermeiro(a) responsável</div><div>Coordenação do Centro Cirúrgico</div></div>`;
+  try{window.print()}catch(e){toast('Impressão indisponível nesta visualização')}
+};
+
+/* ---------- ajustes / backup ---------- */
+const SQL=`create table if not exists public.cirurgias (
+  id text primary key,
+  dados jsonb not null,
+  atualizado timestamptz default now()
+);
+alter table public.cirurgias enable row level security;
+create policy "acesso app mapa cirurgico" on public.cirurgias
+  for all using (true) with check (true);`;
+$('#sql').textContent=SQL;
+$('#cfgBtn').onclick=()=>{$('#sbUrl').value=cfg.url;$('#sbKey').value=cfg.key;$('#cfg').showModal()};
+$('#cpSql').onclick=async()=>{try{await navigator.clipboard.writeText(SQL);toast('SQL copiado')}catch(e){toast('Selecione o texto e copie')}};
+$('#sbSave').onclick=async()=>{cfg={url:$('#sbUrl').value.trim(),key:$('#sbKey').value.trim()};LS.set('mc.cfg',cfg);$('#cfg').close();await load();render();toast(remote()?'Conexão salva':'Usando dados deste aparelho')};
+const dl=(name,txt,type)=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Download indisponível nesta visualização')}};
+$('#expJson').onclick=()=>dl('mapa-cirurgico-backup-'+ymd(new Date())+'.json',JSON.stringify(DATA,null,1),'application/json');
+$('#expCsv').onclick=()=>{const cols=[['dt','Data'],['hr','Hora'],['sala','Sala'],['nome','Paciente'],['dn','Nascimento'],['proc','Procedimento'],['esp','Especialidade'],['cir','Cirurgião'],['anes','Anestesia'],['plano','Convênio'],['status','Status'],['mot','Motivo'],['obs','Observações']];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[cols.map(c=>q(c[1])).join(';'),...[...DATA].sort(sortF).map(x=>cols.map(c=>q(c[0]=='dt'||c[0]=='dn'?br(x[c[0]]):c[0]=='status'?STN[x.status]:x[c[0]])).join(';'))];
+  dl('mapa-cirurgico-'+ymd(new Date())+'.csv','﻿'+rows.join('\r\n'),'text/csv')};
+$('#impJson').onclick=()=>$('#impFile').click();
+$('#impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const arr=JSON.parse(r.result);if(!Array.isArray(arr))throw 0;
+  if(!await ask('Restaurar backup?',`${arr.length} cirurgias serão adicionadas ou atualizadas.`,'Restaurar'))return;for(const x of arr)if(x&&x.id)await put(x);toast('Backup restaurado');render()}catch(err){toast('Arquivo inválido')}};r.readAsText(f);e.target.value=''};
+$('#demo').onclick=async()=>{if(!await ask('Carregar exemplo?','Adiciona 6 cirurgias fictícias de hoje para testar o app. Você pode excluí-las depois.','Carregar'))return;await seed();$('#cfg').close();cur=ymd(new Date());render()};
+async function seed(){const h=ymd(new Date());const S=[
+  ['MARIA APARECIDA SOUZA','1968-03-14','07:00','Colecistectomia videolaparoscópica','Sala 1',90,'Geral','UNIMED','agendado','Dr. Paulo Mendes',''],
+  ['JOSÉ CARLOS PEREIRA','1955-11-02','07:30','Ressecção transuretral de próstata (RTU)','Sala 2',120,'Raquianestesia','SUS','agendado','Dr. Ricardo Lima','Reserva de 2 concentrados de hemácias'],
+  ['ANA BEATRIZ ROCHA','1991-06-25','09:00','Cesariana','Centro Obstétrico',60,'Raquianestesia','HAPVIDA','realizado','Dra. Juliana Alves',''],
+  ['PEDRO HENRIQUE COSTA','2016-09-10','10:00','Adenoamigdalectomia','Sala 3',60,'Geral','PARTICULAR','remarcado','Dr. Marcos Tavares','Jejum confirmado com a mãe'],
+  ['LUIZA FERNANDES','1979-01-30','13:00','Herniorrafia inguinal unilateral','Sala 1',60,'Raquianestesia','DONA HELENA','cancelado','Dr. Paulo Mendes',''],
+  ['ANTÔNIO MARCOS SILVA','1948-07-19','14:00','Artroplastia total de quadril','Sala 4',180,'Raquianestesia','SUS','agendado','Dr. Fábio Nunes','Alergia a dipirona · OPME confirmado']];
+  for(const s of S){const r={id:uid(),nome:s[0],dn:s[1],dt:h,hr:s[2],proc:s[3],esp:PROC2ESP[s[3]]||'',sala:s[4],dur:s[5],anes:s[6],plano:s[7],status:s[8],cir:s[9],obs:s[10],lat:s[3].includes('quadril')||s[3].includes('inguinal')?'Direita':'',mot:'',criado:new Date().toISOString()};
+    if(r.status=='remarcado'){r.orig={dt:addD(h,-2),hr:'08:00'};r.mot='Paciente com febre na data anterior'}
+    if(r.status=='cancelado')r.mot='Paciente não compareceu';await put(r)}}
+
+/* ---------- início ---------- */
+fillSelects();
+(async()=>{await load();render();setInterval(async()=>{if(remote()&&!document.querySelector('dialog[open]')){await load();render()}},30000)})();
+}
+</script>
+</body>
+</html>
